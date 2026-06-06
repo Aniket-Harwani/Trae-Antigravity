@@ -1,0 +1,106 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String               @id @default(cuid())
+  name         String?
+  email        String               @unique
+  password     String
+  role         String               @default("USER") // USER | ADMIN
+  workspace    Workspace?
+  resetTokens  PasswordResetToken[]
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Workspace {
+  id              String           @id @default(cuid())
+  name            String
+  userId          String           @unique
+  user            User             @relation(fields: [userId], references: [id])
+  categories      Category[]
+  products        Product[]
+  whatsappConfig  WhatsappConfig?
+  conversations   Conversation[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String
+  description String?
+  emoji       String    @default("👗")
+  sortOrder   Int       @default(0)
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Product {
+  id           String    @id @default(cuid())
+  title        String
+  description  String?
+  price        Float
+  currency     String    @default("INR")
+  imageUrl     String
+  availability String    @default("in stock")
+  sortOrder    Int       @default(0)
+  categoryId   String
+  category     Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  workspaceId  String
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model WhatsappConfig {
+  id                String    @id @default(cuid())
+  phoneNumberId     String
+  accessToken       String
+  verifyToken       String
+  businessAccountId String?
+  shopName          String    @default("Our Store")
+  welcomeMessage    String    @default("Welcome! Please choose a category.")
+  verified          Boolean   @default(false)  // true once API test passes
+  otpCode           String?                    // temporary OTP for verification
+  otpExpiresAt      DateTime?                  // OTP expiry
+  workspaceId       String    @unique
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  updatedAt         DateTime  @updatedAt
+}
+
+model Conversation {
+  id                String    @id @default(cuid())
+  customerPhone     String
+  workspaceId       String
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  lastMessage       String?
+  messageCount      Int       @default(0)
+  // Bot session state stored in DB (Vercel-compatible, no in-memory Map needed)
+  botState          String    @default("IDLE")   // IDLE | BROWSING
+  currentCategoryId String?                      // which category they're viewing
+  currentPage       Int       @default(0)        // pagination offset
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([customerPhone, workspaceId])
+}
